@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 128" role="img" aria-labelledby="title description">
+  <title id="title">Trafflow</title>
+  <desc id="description">Three traffic lanes converge at a router and fan out to three backends.</desc>
+  <defs>
+    <linearGradient id="flow" x1="20" y1="64" x2="140" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#28C7B7"/>
+      <stop offset="1" stop-color="#5578F5"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#flow)" stroke-linecap="round" stroke-linejoin="round" stroke-width="7">
+    <path d="M29 34h12c15 0 15 30 30 30"/>
+    <path d="M29 64h42"/>
+    <path d="M29 94h12c15 0 15-30 30-30"/>
+    <path d="M85 64c14 0 14-30 29-30h12"/>
+    <path d="M85 64h41"/>
+    <path d="M85 64c14 0 14 30 29 30h12"/>
+  </g>
+  <g fill="#FFFFFF" stroke="url(#flow)" stroke-width="5">
+    <circle cx="23" cy="34" r="7"/>
+    <circle cx="23" cy="64" r="7"/>
+    <circle cx="23" cy="94" r="7"/>
+    <circle cx="132" cy="34" r="7"/>
+    <circle cx="132" cy="64" r="7"/>
+    <circle cx="132" cy="94" r="7"/>
+    <circle cx="78" cy="64" r="14"/>
+  </g>
+  <text x="166" y="83" fill="#17263C" font-family="Inter, Avenir Next, Segoe UI, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">Trafflow</text>
+</svg>
