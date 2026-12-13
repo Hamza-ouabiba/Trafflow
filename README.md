@@ -4,80 +4,30 @@
 
 # Trafflow
 
-Trafflow is a lightweight HTTP load balancer written in Go. It distributes incoming requests across configured backends using round-robin routing and removes backends from rotation when their health checks fail.
-
-## Features
-
-- HTTP reverse proxy for multiple backends
-- Round-robin request distribution
-- Per-backend health-check URL and expected status code
-- Configurable listening port and health-check interval
-- Returns `503 Service Unavailable` when no backend is healthy
-
-## Requirements
-
-- Go 1.20 or later
-- One or more HTTP or HTTPS backend services
+Trafflow is a small HTTP reverse proxy that routes requests to configured services and distributes them across healthy replicas using round-robin selection.
 
 ## Run
 
-From the project directory, start the load balancer with the default configuration:
+From the project directory, run:
 
 ```sh
-go run .
+go run main.go service.go replica.go loadbalancer.go
 ```
 
-By default, Trafflow reads `config.json` and listens on port `8000`.
+The load balancer listens on port `9000`. Its services and replica addresses are defined in `main.go`.
 
-To use a different configuration file, set `LB_CONFIG` before starting Trafflow.
+| Service | Request path | Replicas |
+| --- | --- | --- |
+| `user-service` | `/users` | `localhost:8081`, `localhost:8082` |
+| `payment-service` | `/payments` | `localhost:9091`, `localhost:9092` |
 
-PowerShell:
+Requests to paths beginning with a configured service path are forwarded to one of that service's healthy replicas. Unknown paths receive `404`; if a service has no healthy replicas, requests receive `503`.
 
-```powershell
-$env:LB_CONFIG = "D:\path\to\config.json"
-go run .
-```
+## Health checks
 
-macOS or Linux:
+At startup and every five seconds, Trafflow requests `/health` from each replica. A replica is considered healthy when the request returns HTTP `200`. Proxy errors return `502 Bad Gateway`.
 
-```sh
-LB_CONFIG=/path/to/config.json go run .
-```
-
-## Configuration
-
-Edit `config.json` to set the listening port, health-check interval, and backend list:
-
-```json
-{
-  "port": "8000",
-  "health_check_interval_seconds": 5,
-  "servers": [
-    {
-      "url": "http://localhost:8081",
-      "health_check_url": "http://localhost:8081/healthz",
-      "expected_status": 200
-    },
-    {
-      "url": "http://localhost:8082",
-      "health_check_url": "http://localhost:8082/ready",
-      "expected_status": 204
-    }
-  ]
-}
-```
-
-Each backend setting means:
-
-| Field | Description |
-| --- | --- |
-| `url` | Base URL where requests are forwarded. |
-| `health_check_url` | Full URL requested to check whether this backend is healthy. |
-| `expected_status` | Exact HTTP status that marks the backend healthy. It defaults to `200` if omitted. |
-
-`port` must be between `1` and `65535`. `health_check_interval_seconds` defaults to `5` if omitted and must be at least `1`. Health-check requests have a 3-second timeout.
-
-Make sure each backend is running and its health-check URL returns the configured status. Trafflow checks backend health at startup and then at the configured interval. Requests are sent only to healthy backends.
+Each backend should expose `/health` and return `200` when it is ready to serve requests.
 
 ## Project layout
 
@@ -85,11 +35,11 @@ Make sure each backend is running and its health-check URL returns the configure
 .
 |- assets/
 |  `- trafflow-logo.svg
-|- backend.go        # Backend proxying and health checks
-|- config.go         # JSON configuration loading and validation
-|- config.json       # Example runtime configuration
-|- loadbalancer.go   # Health polling and round-robin request selection
-|- main.go           # Application startup and wiring
-|- go.mod            # Go module definition
-|- README.md
+|- backend/
+|  `- main.go         # Sample backend with a /health endpoint
+|- loadbalancer.go   # Service routing, health polling, and request forwarding
+|- main.go           # Service setup and application startup
+|- replica.go        # Backend proxying and health checks
+|- service.go        # Service definition and replica selection
+`- README.md
 ```

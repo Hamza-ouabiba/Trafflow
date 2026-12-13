@@ -2,45 +2,46 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"net/http"
 	"os"
-	"time"
 )
 
-func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
+func handleErr(err error) {
+	if err != nil {
+		fmt.Printf("error: %v\n", err)
+		os.Exit(1)
 	}
 }
 
-func run() error {
-	configPath := os.Getenv("LB_CONFIG")
-	if configPath == "" {
-		configPath = "config.json"
+func main() {
+	services := []Service{
+		{
+			Name: "user-service",
+			Path: "/users",
+			Replicas: []Replica{
+				newSimpleReplica("http://localhost:8081"),
+				newSimpleReplica("http://localhost:8082"),
+			},
+		},
+		{
+			Name: "payment-service",
+			Path: "/payments",
+			Replicas: []Replica{
+				newSimpleReplica("http://localhost:9091"),
+				newSimpleReplica("http://localhost:9092"),
+			},
+		},
 	}
 
-	config, err := loadConfig(configPath)
-	if err != nil {
-		return err
-	}
+	lb := newLoadBalancer("9000", services)
 
-	servers := make([]Server, 0, len(config.Servers))
-	for _, backendConfig := range config.Servers {
-		server, err := newSimpleServer(backendConfig)
-		if err != nil {
-			return fmt.Errorf("configure backend %q: %w", backendConfig.URL, err)
-		}
-		servers = append(servers, server)
-	}
+	lb.checkAllReplicas()
 
-	interval := time.Duration(config.HealthCheckIntervalSeconds) * time.Second
-	lb := newLoadBalancer(servers, interval)
-	go lb.healthCheck() // goroutine for health check
+	go lb.healthCheck()
 
-	log.Printf("serving requests on :%s", config.Port)
-	if err := http.ListenAndServe(":"+config.Port, lb); err != nil {
-		return fmt.Errorf("start HTTP server: %w", err)
-	}
-	return nil
+	http.HandleFunc("/", lb.serveProxy)
+
+	fmt.Printf("Load balancer listening on :%s\n", lb.port)
+
+	handleErr(http.ListenAndServe(":"+lb.port, nil))
 }

@@ -3,59 +3,74 @@ package main
 import (
 	"fmt"
 	"net/http"
-	"sync"
+	"strings"
 	"time"
 )
 
 type LoadBalancer struct {
-	roundRobinCount int
-	servers         []Server
-	healthInterval  time.Duration
-	mu              sync.Mutex
+	port     string
+	services []Service
 }
 
-func newLoadBalancer(servers []Server, healthInterval time.Duration) *LoadBalancer {
-	return &LoadBalancer{
-		servers:        servers,
-		healthInterval: healthInterval,
+func (lb *LoadBalancer) getService(path string) *Service {
+	for i := range lb.services {
+		service := &lb.services[i]
+
+		if path == service.Path || strings.HasPrefix(path, service.Path+"/") {
+			return service
+		}
+	}
+
+	return nil
+}
+
+func (lb *LoadBalancer) checkAllReplicas() {
+	for i := range lb.services {
+		service := &lb.services[i]
+
+		for _, replica := range service.Replicas {
+			if checker, ok := replica.(HealthChecker); ok {
+				checker.HealthCheck()
+			}
+		}
 	}
 }
 
 func (lb *LoadBalancer) healthCheck() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
 	for {
-		for _, server := range lb.servers {
-			server.HealthCheck()
-		}
-		time.Sleep(lb.healthInterval)
+		lb.checkAllReplicas()
+		<-ticker.C
 	}
 }
 
-func (lb *LoadBalancer) getNextAvailableServer() Server {
-	lb.mu.Lock()
-	defer lb.mu.Unlock()
-
-	totalServers := len(lb.servers)
-	if totalServers == 0 {
-		return nil
+func newLoadBalancer(port string, services []Service) *LoadBalancer {
+	return &LoadBalancer{
+		port:     port,
+		services: services,
 	}
-
-	for i := 0; i < totalServers; i++ {
-		server := lb.servers[lb.roundRobinCount%totalServers]
-		lb.roundRobinCount++
-		if server.IsAlive() {
-			return server
-		}
-	}
-	return nil
 }
 
-func (lb *LoadBalancer) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
-	server := lb.getNextAvailableServer()
-	if server == nil {
-		http.Error(rw, "No available servers", http.StatusServiceUnavailable)
+func (lb *LoadBalancer) serveProxy(rw http.ResponseWriter, req *http.Request) {
+	service := lb.getService(req.URL.Path)
+	if service == nil {
+		http.Error(rw, "Service not found", http.StatusNotFound)
 		return
 	}
 
-	fmt.Printf("Forwarding request to address: %q\n", server.Address())
-	server.Serve(rw, req)
+	targetReplica := service.getNextAvailableReplica()
+	if targetReplica == nil {
+		http.Error(rw, "No available replicas", http.StatusServiceUnavailable)
+		return
+	}
+
+	fmt.Printf(
+		"Service: %s | Forwarding to: %s\n",
+		service.Name,
+		targetReplica.Address(),
+	)
+
+	targetReplica.Serve(rw, req)
 }
