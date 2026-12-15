@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 )
@@ -14,26 +15,27 @@ func handleErr(err error) {
 }
 
 func main() {
-	services := []Service{
-		{
-			Name: "user-service",
-			Path: "/users",
-			Replicas: []Replica{
-				newSimpleReplica("http://localhost:8081"),
-				newSimpleReplica("http://localhost:8082"),
-			},
-		},
-		{
-			Name: "payment-service",
-			Path: "/payments",
-			Replicas: []Replica{
-				newSimpleReplica("http://localhost:9091"),
-				newSimpleReplica("http://localhost:9092"),
-			},
-		},
+	config, err := parseConfig("config.yaml")
+	if err != nil {
+		log.Fatal(err)
 	}
 
-	lb := newLoadBalancer("9000", services)
+	var services []Service
+
+	for _, service := range config.Services {
+		var replicas []Replica
+		for _, address := range service.Replicas {
+			replicas = append(replicas, newSimpleReplica(address))
+		}
+
+		services = append(services, Service{
+			Name:     service.Name,
+			Path:     service.Path,
+			Replicas: replicas,
+		})
+	}
+
+	lb := newLoadBalancer(config.Port, services)
 
 	lb.checkAllReplicas()
 

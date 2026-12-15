@@ -2,15 +2,6 @@ package main
 
 import "sync"
 
-/* This type of config that will be parsed
-strategy: "RoundRobin"
-services:
-	- name: "Test service"
-		replicas:
-			- "localhost:8081"
-			- "localhost:8082"
-*/
-
 // creating a Serice which will holds the applications that we will be testing
 type Service struct {
 	Name            string

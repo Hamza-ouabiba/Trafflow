@@ -1,0 +1,15 @@
+port: "8080"
+strategy: "RoundRobin"
+
+services:
+  - name: "Test service"
+    path: "/api"
+    replicas:
+      - "http://localhost:8081"
+      - "http://localhost:8082"
+
+  - name: "User service"
+    path: "/users"
+    replicas:
+      - "http://localhost:8083"
+      - "http://localhost:8084"
