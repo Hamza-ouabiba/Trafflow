@@ -19,6 +19,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	switch config.Strategy {
+	case "RoundRobin":
+	default:
+		log.Fatalf("unsupported strategy %q", config.Strategy)
+	}
 
 	var services []Service
 

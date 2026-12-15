@@ -11,7 +11,7 @@ Trafflow is a small HTTP reverse proxy that routes requests to configured servic
 From the project directory, run:
 
 ```sh
-go run main.go service.go replica.go loadbalancer.go
+go run .
 ```
 
 The load balancer listens on port `9000`. Its services and replica addresses are defined in `main.go`.
