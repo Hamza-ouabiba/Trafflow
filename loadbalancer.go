@@ -10,6 +10,7 @@ import (
 type LoadBalancer struct {
 	port     string
 	services []Service
+	strategy string
 }
 
 func (lb *LoadBalancer) getService(path string) *Service {
@@ -46,10 +47,25 @@ func (lb *LoadBalancer) healthCheck() {
 	}
 }
 
-func newLoadBalancer(port string, services []Service) *LoadBalancer {
+func newLoadBalancer(config *Config) *LoadBalancer {
+	var services []Service
+
+	for _, service := range config.Services {
+		var replicas []Replica
+		for _, address := range service.Replicas {
+			replicas = append(replicas, newSimpleReplica(address))
+		}
+
+		services = append(services, Service{
+			Name:     service.Name,
+			Path:     service.Path,
+			Replicas: replicas,
+		})
+	}
 	return &LoadBalancer{
-		port:     port,
+		port:     config.Port,
 		services: services,
+		strategy: config.Strategy,
 	}
 }
 
@@ -60,7 +76,7 @@ func (lb *LoadBalancer) serveProxy(rw http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	targetReplica := service.getNextAvailableReplica()
+	targetReplica := service.getNextAvailableReplica(lb)
 	if targetReplica == nil {
 		http.Error(rw, "No available replicas", http.StatusServiceUnavailable)
 		return

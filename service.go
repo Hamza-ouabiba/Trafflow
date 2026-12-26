@@ -11,7 +11,8 @@ type Service struct {
 	mu              sync.Mutex
 }
 
-func (s *Service) getNextAvailableReplica() Replica {
+// This is used to track round robin strategy we could use different one ?
+func (s *Service) getNextAvailableReplica(lb *LoadBalancer) Replica {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -20,13 +21,12 @@ func (s *Service) getNextAvailableReplica() Replica {
 		return nil
 	}
 
-	for i := 0; i < totalReplicas; i++ {
-		replica := s.Replicas[s.roundRobinCount%totalReplicas]
-		s.roundRobinCount++
-
-		if replica.IsAlive() {
-			return replica
-		}
+	// This is where we call algos :
+	switch lb.strategy {
+	case "RoundRobin":
+		RoundRobin(totalReplicas, s)
+	case "RoundRobinWeighted":
+		WeightedRoundRobin(totalReplicas)
 	}
 	return nil
 }

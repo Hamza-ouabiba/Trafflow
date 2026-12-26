@@ -19,28 +19,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	switch config.Strategy {
-	case "RoundRobin":
-	default:
-		log.Fatalf("unsupported strategy %q", config.Strategy)
-	}
 
-	var services []Service
-
-	for _, service := range config.Services {
-		var replicas []Replica
-		for _, address := range service.Replicas {
-			replicas = append(replicas, newSimpleReplica(address))
-		}
-
-		services = append(services, Service{
-			Name:     service.Name,
-			Path:     service.Path,
-			Replicas: replicas,
-		})
-	}
-
-	lb := newLoadBalancer(config.Port, services)
+	lb := newLoadBalancer(config)
 
 	lb.checkAllReplicas()
 
